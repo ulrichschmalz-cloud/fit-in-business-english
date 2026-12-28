@@ -37,7 +37,7 @@ const FEMN=["sonia","libby","maisie","hollie","bella","abbi","elsie","olivia","j
 const MALN=["ryan","thomas","alfie","elliot","ethan","noah","oliver","guy","davis","tony","jason","eric","andrew","brian","christopher","roger","steffan","brandon","jacob","william","darren","duncan","ken","neil","tim","connor","liam","prabhat","abeo","wayne","mitchell","james","george","mark","david","ravi","daniel","arthur","rishi","fred","alex","tom","aaron","gordon","lee","reed","rocko","eddy","grandpa","ralph","albert","junior","aditya","chilemba","elimu","luke","jack","harry","male","man","boy"];
 const reWord=a=>new RegExp("\\b("+a.join("|")+")\\b","i");
 const FEMR=reWord(FEMN), MALR=reWord(MALN);
-function vGender(v){const n=v.name.replace(/[()_\-]/g," ");if(/\bfemale\b/i.test(n))return"f";if(/\bmale\b/i.test(n))return"m";const f=FEMR.test(n),m=MALR.test(n);return f&&!m?"f":m&&!f?"m":"?"}
+function vGender(v){const k=(CFG().vg||{})[v.name];if(k)return k;const n=v.name.replace(/[()_\-]/g," ");if(/\bfemale\b/i.test(n))return"f";if(/\bmale\b/i.test(n))return"m";const f=FEMR.test(n),m=MALR.test(n);return f&&!m?"f":m&&!f?"m":"?"}
 const vQual=v=>/natural|neural|online|premium|enhanced|google/i.test(v.name)?1:0;
 const vReg=v=>(v.lang.replace("_","-").split("-")[1]||"").toUpperCase();
 /* Wer zuerst kommt, wählt zuerst – Hauptfiguren vorn */
@@ -57,10 +57,10 @@ function assignVoices(){VMAP={};const used={};const names=Object.keys(SPK()).sor
   if(best){VMAP[who]=best;used[best.name]=(used[best.name]||0)+1}})}
 if(window.speechSynthesis){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}
 function voiceOf(who){if(!voices.length)loadVoices();return VMAP[who]||null}
-function pitchOf(who){const base=VPITCH[who]||1,g=(CFG().pitch||1.1);const v=VMAP[who];
+function pitchOf(who){const sp=SPK()[who]||{};const vv=VMAP[who];const mis=vv&&sp.g==="f"&&vGender(vv)==="m";const base=(VPITCH[who]||1)*(mis&&sp.g==="f"?1.22:1),g=(CFG().pitch||1.1);const v=VMAP[who];
  /* Teilen sich zwei Figuren eine Stimme, wird der Unterschied in der Tonhöhe verstärkt */
  let shared=0;if(v)for(const k in VMAP)if(VMAP[k]===v)shared++;const spread=shared>1?(base-1)*1.4+1:base;
- return Math.max(.6,Math.min(1.5,spread*g))}
+ return Math.max(.6,Math.min(1.45,spread*g))}
 function voiceTable(){return Object.keys(SPK()).filter(w=>VORDER.includes(w)).sort((a,b)=>VORDER.indexOf(a)-VORDER.indexOf(b)).map(w=>{const cur=VMAP[w];const p=SPK()[w];
  return `<tr><td><b>${w}</b><br><small>${p.g==="f"?"♀":"♂"} ${p.lang}</small></td><td><select data-vm="${w}" style="max-width:240px"><option value="">automatisch${cur?" ("+cur.name.replace(/Microsoft |Google | Online \(Natural\)/g,"").slice(0,28)+")":""}</option>${voices.map(v=>`<option value="${v.name.replace(/"/g,"&quot;")}" ${(CFG().vmap||{})[w]===v.name?"selected":""}>${{f:"♀",m:"♂","?":"·"}[vGender(v)]} ${v.name.slice(0,40)} (${v.lang})</option>`).join("")}</select></td><td><button class="vt" data-vt="${w}" style="border:0;background:#F2A900;border-radius:50%;width:32px;height:32px">🔊</button></td></tr>`}).join("")}
 function bindVoiceTable(root,saveFn){root.querySelectorAll("[data-vm]").forEach(s=>s.onchange=()=>{const c=CFG();c.vmap=c.vmap||{};if(s.value)c.vmap[s.dataset.vm]=s.value;else delete c.vmap[s.dataset.vm];saveFn();assignVoices()});
@@ -69,6 +69,13 @@ function sayAs(text,who,level,end){if(!window.speechSynthesis){end&&end();return
  const p=SPK()[who]||{lang:"en-GB",g:"f"};const u=new SpeechSynthesisUtterance(text);const v=voiceOf(who);
  if(v){u.voice=v;u.lang=v.lang}else u.lang=p.lang;u.rate=(RATEOF(level))*(CFG().rate||1);u.pitch=pitchOf(who);
  u.onend=()=>end&&end();u.onerror=()=>end&&end();speechSynthesis.speak(u)}
+
+function markWrong(who,saveFn){const v=VMAP[who];const sp=SPK()[who];if(!v||!sp)return;const c=CFG();c.vg=c.vg||{};c.vg[v.name]=sp.g==="f"?"m":"f";if(c.vmap)delete c.vmap[who];saveFn&&saveFn();assignVoices()}
+function voiceLabel(who){const v=VMAP[who];if(!v)return "Standardstimme des Geräts";return v.name.replace(/Microsoft |Google | Online \(Natural\)/g,"").replace(/ - English.*$/,"")+" · "+v.lang}
+function voiceCheckRows(saveFn){return Object.keys(SPK()).filter(w=>VORDER.slice(0,10).includes(w)).sort((a,b)=>VORDER.indexOf(a)-VORDER.indexOf(b)).map(w=>{const p=SPK()[w];
+ return `<tr><td style="padding:4px 6px"><b>${w}</b> ${p.g==="f"?"♀":"♂"}<br><small style="color:#5B6675">${(p.city||"").replace(/[\u{1F1E6}-\u{1F1FF}]/gu,"")}</small></td><td style="padding:4px 6px;font-size:13px" data-vl="${w}">${voiceLabel(w)}</td><td style="padding:4px 6px;white-space:nowrap"><button data-vt="${w}" style="border:0;background:#F2A900;border-radius:50%;width:34px;height:34px">🔊</button> <button data-vw="${w}" style="border:2px solid #E3E7EE;background:#fff;border-radius:10px;padding:5px 9px">${p.g==="f"?"klingt männlich":"klingt weiblich"} → andere</button></td></tr>`}).join("")}
+function bindVoiceCheck(root,saveFn){root.querySelectorAll("[data-vt]").forEach(b=>b.onclick=()=>sayAs("Hello, this is "+b.dataset.vt+". Nice to meet you!",b.dataset.vt,"B1"));
+ root.querySelectorAll("[data-vw]").forEach(b=>b.onclick=()=>{const w=b.dataset.vw;markWrong(w,saveFn);root.querySelectorAll("[data-vl]").forEach(td=>td.textContent=voiceLabel(td.dataset.vl));sayAs("Hello, this is "+w+". Is this better?",w,"B1")})}
 
 function speak(text,who,level,onend){ if(!window.speechSynthesis){ toast("Ihr Browser unterstützt keine Sprachausgabe."); return; } sayAs(text,who||"Emma",level,onend); }
 function stopSpeak(){ if(window.speechSynthesis) speechSynthesis.cancel(); }
@@ -300,7 +307,7 @@ function openSettings(){
   <label>Sprechtempo: <span id="rv">${Math.round((settings.rate||1)*100)} %</span> <span class="hint">(wird mit dem Niveau kombiniert: A1 langsamer, C1 natürlich)</span></label><input type="range" min="0.6" max="1.3" step="0.05" value="${settings.rate||1}" id="rate">
   <label>Stimmhöhe: <span id="pv">${Math.round(settings.pitch*100)} %</span> <span class="hint">(höher = heller)</span></label><input type="range" min="0.8" max="1.4" step="0.05" value="${settings.pitch}" id="pitch">
   <label>Akzent der Stimmen</label><select id="acc">${acc.map(([k,t])=>`<option value="${k}" ${settings.accent===k?"selected":""}>${t}${k!=="auto"&&!have.has(k)?" (auf diesem Gerät nicht verfügbar)":""}</option>`).join("")}</select>
-  <label>Stimmen der Personen</label><p class="hint" style="margin:2px 0">Jede Person bekommt nach Möglichkeit eine eigene Stimme passenden Geschlechts (♀/♂). Bei Bedarf hier von Hand zuordnen.</p><table style="width:100%;font-size:14px">${voiceTable()}</table>
+  <label>Stimmen der Personen</label><p class="hint" style="margin:2px 0">Jede Person bekommt nach Möglichkeit eine eigene Stimme passenden Geschlechts (♀/♂). Bei Bedarf hier von Hand zuordnen.</p><table style="width:100%;font-size:14px">${voiceTable()}</table><p style="font-size:13px;margin:6px 0 2px"><b>Schnellkorrektur:</b></p><table id="vcs" style="width:100%;font-size:14px">${voiceCheckRows()}</table>
   <label>Spracherkennung</label><select id="sr"><option value="auto">an (wenn verfügbar)</option><option value="off" ${settings.sr==="off"?"selected":""}>aus (nur Aufnahme)</option></select>
   <p class="hint">Gefundene englische Stimmen auf diesem Gerät: ${voices.length}. ${SR?"Spracherkennung verfügbar ✅":"Spracherkennung in diesem Browser nicht verfügbar – nutzen Sie Chrome, Edge oder Safari."}</p>
   <div class="row"><button class="btn" id="test">🔊 Testen</button><button class="btn sec" id="reset">Fortschritt zurücksetzen</button><span class="spacer"></span><button class="btn sec" id="close">Schließen</button></div></div>`;
@@ -308,7 +315,7 @@ function openSettings(){
   $("#rate").oninput=e=>{ settings.rate=+e.target.value; $("#rv").textContent=Math.round(settings.rate*100)+" %"; store.set("settings",settings); };
   $("#acc").onchange=e=>{ settings.accent=e.target.value; store.set("settings",settings); assignVoices(); };
   $("#pitch").oninput=e=>{ settings.pitch=+e.target.value; $("#pv").textContent=Math.round(settings.pitch*100)+" %"; store.set("settings",settings); };
-  bindVoiceTable(box,()=>store.set("settings",settings));
+  bindVoiceTable(box,()=>store.set("settings",settings)); bindVoiceCheck($("#vcs"),()=>store.set("settings",settings));
   $("#sr").onchange=e=>{ settings.sr=e.target.value; store.set("settings",settings); };
   $("#test").onclick=()=>speak("Good morning! Welcome to Fit in Business English.","Emma","B1");
   $("#reset").onclick=()=>{ if(confirm("Fortschritt und XP wirklich löschen?")){ prog={}; xp=0; store.set("prog",prog); store.set("xp",0); $("#xp").textContent="⭐ 0 XP"; route(); } };
