@@ -1,4 +1,3 @@
-[README.md](https://github.com/user-attachments/files/35874123/README.md)
 # Fit in… Business English – interaktive Übungen
 
 Selbstlernlehrgang Business English in 30 Lektionen (A1 → C1) von Ulrich Schmalz.
